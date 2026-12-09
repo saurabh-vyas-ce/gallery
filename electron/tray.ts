@@ -2,16 +2,27 @@ import { Menu, nativeImage, Tray, type BrowserWindow } from 'electron';
 import type { FaceScanProgress, OcrScanProgress } from '../src/shared/types.ts';
 import { getNodeRequire } from './services/cjsRequire.ts';
 
-const TRAY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+const TRAY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bgGrad" x1="120" y1="80" x2="904" y2="944" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0ea5e9"/>
-      <stop offset="100%" stop-color="#4f46e5"/>
+      <stop offset="52%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#4338ca"/>
+    </linearGradient>
+    <linearGradient id="lensGrad" x1="390" y1="400" x2="640" y2="650" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="28" height="28" rx="7" fill="url(#g)"/>
-  <circle cx="11.5" cy="11.5" r="2.7" fill="#ffffff"/>
-  <path d="M6.5 23.5l6.2-6.5 4.2 4.3 3.4-3.3 5.2 5.5z" fill="#ffffff"/>
+  <rect x="64" y="64" width="896" height="896" rx="220" fill="url(#bgGrad)"/>
+  <g transform="rotate(9 532 492)">
+    <rect x="276" y="218" width="516" height="516" rx="84" fill="#ffffff" fill-opacity="0.24"/>
+  </g>
+  <rect x="220" y="254" width="544" height="544" rx="92" fill="#09090b" stroke="#ffffff" stroke-opacity="0.92" stroke-width="24"/>
+  <circle cx="492" cy="500" r="142" fill="#09090b" stroke="url(#lensGrad)" stroke-width="32"/>
+  <circle cx="492" cy="500" r="62" fill="url(#lensGrad)"/>
+  <path d="M362 346 L374 374 L402 386 L374 398 L362 426 L350 398 L322 386 L350 374 Z" fill="#ffffff"/>
 </svg>`;
 
 async function buildTrayNativeImage(): Promise<Electron.NativeImage> {

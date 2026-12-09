@@ -363,9 +363,11 @@ export function Sidebar({
     >
       <div className="px-3 py-2 border-b border-zinc-800/80 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-md bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-sm">
-            <ImageIcon className="w-3.5 h-3.5 text-white" />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="Gallery"
+            className="w-6 h-6 rounded-md shadow-sm shrink-0"
+          />
           <span className="text-xs font-semibold tracking-tight text-zinc-200">
             Gallery
           </span>

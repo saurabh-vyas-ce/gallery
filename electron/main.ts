@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
@@ -76,12 +77,22 @@ function showAndFocusMainWindow(): void {
   mainWindow.focus();
 }
 
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    path.join(mainDir, '../dist/app-icon.png'),
+    path.join(mainDir, '../public/app-icon.png'),
+    path.join(mainDir, '../build/icon.png'),
+  ];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1380,
     height: 880,
     minWidth: 940,
     minHeight: 620,
+    icon: resolveAppIconPath(),
     backgroundColor: '#09090b',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     autoHideMenuBar: true,

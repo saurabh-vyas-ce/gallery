@@ -1,10 +1,16 @@
-# Gallery
+<p align="center">
+  <img src="build/icon.png" alt="Gallery App Icon" width="96" height="96" />
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/Website-GitHub%20Pages-0284c7.svg)](https://saurabh-vyas-ce.github.io/gallery/)
-[![CI](https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml/badge.svg)](https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml)
-[![Electron](https://img.shields.io/badge/Electron-35-47848F.svg)](https://www.electronjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg)](https://www.typescriptlang.org/)
+<h1 align="center">Gallery</h1>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://saurabh-vyas-ce.github.io/gallery/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-0284c7.svg" alt="Website" /></a>
+  <a href="https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml"><img src="https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://www.electronjs.org/"><img src="https://img.shields.io/badge/Electron-35-47848F.svg" alt="Electron" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.8-3178C6.svg" alt="TypeScript" /></a>
+</p>
 
 A fast, privacy-first, cross-platform desktop photo & video explorer built with **Electron**, **React 19**, **TypeScript**, **Tailwind CSS**, and **SQLite**. Browse internal drives, hot-plugged USB storage, and custom folders with local AI indexing, duplicate cleanup, interactive maps, and zero-cloud LAN sharing.
 
