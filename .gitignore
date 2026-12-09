@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+coverage/
+.vitest/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

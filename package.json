@@ -1,0 +1,113 @@
+{
+  "name": "cross-platform-gallery",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "saurabh-vyas-ce",
+  "description": "Privacy-first cross-platform desktop Gallery app with multi-storage switching, hot-plug USB detection, offline face recognition, duplicate cleanup, interactive maps, and two-way LAN sharing.",
+  "keywords": [
+    "electron",
+    "gallery",
+    "photo-manager",
+    "react",
+    "typescript",
+    "offline-first",
+    "face-recognition",
+    "duplicate-finder",
+    "lan-sharing"
+  ],
+  "homepage": "https://github.com/saurabh-vyas-ce/gallery#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saurabh-vyas-ce/gallery.git"
+  },
+  "bugs": {
+    "url": "https://github.com/saurabh-vyas-ce/gallery/issues"
+  },
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "preview": "electron .",
+    "package": "tsc --noEmit && vite build && electron-builder"
+  },
+  "dependencies": {
+    "@india-boundary-corrector/leaflet-layer": "^0.2.2",
+    "@tanstack/react-virtual": "^3.13.6",
+    "all-the-cities": "^3.1.0",
+    "better-sqlite3": "^13.2.0",
+    "exifr": "^7.1.3",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.487.0",
+    "onnxruntime-node": "^1.31.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sharp": "^0.35.6",
+    "sql.js": "^1.13.0",
+    "supercluster": "^9.1.0",
+    "tesseract.js": "^7.0.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.3",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/sql.js": "^1.4.9",
+    "@types/supercluster": "^7.1.3",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12",
+    "jsdom": "^26.1.0",
+    "tailwindcss": "^4.1.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.4",
+    "vite-plugin-electron": "^0.29.0",
+    "vite-plugin-electron-renderer": "^0.14.6",
+    "vitest": "^3.1.1"
+  },
+  "build": {
+    "appId": "com.gallery.desktop",
+    "productName": "Gallery",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "node_modules/sql.js/dist/sql-wasm.wasm"
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**/*",
+      "node_modules/sharp/**/*",
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/all-the-cities/**/*",
+      "node_modules/tesseract.js/**/*",
+      "node_modules/tesseract.js-core/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}
