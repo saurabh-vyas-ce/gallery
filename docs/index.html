@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gallery — Cross-Platform Offline Desktop Photo &amp; Video Explorer</title>
+  <meta
+    name="description"
+    content="Privacy-first, offline Electron desktop gallery with multi-drive &amp; USB hot-plug indexing, ONNX face recognition &amp; multi-person albums, SHA-256 + dHash duplicate cleanup, offline interactive maps, greetings OCR, and two-way LAN sharing."
+  />
+  <link rel="canonical" href="https://saurabh-vyas-ce.github.io/gallery/" />
+  <!-- Paste Google Search Console verification tag below when ready -->
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Gallery — Offline Desktop Photo &amp; Video Explorer" />
+  <meta
+    property="og:description"
+    content="Fast, privacy-first Electron desktop gallery with multi-drive indexing, local ONNX face albums, duplicate finder, interactive offline maps, and two-way LAN sharing."
+  />
+  <meta property="og:url" content="https://saurabh-vyas-ce.github.io/gallery/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Gallery",
+    "operatingSystem": "Windows, macOS, Linux",
+    "applicationCategory": "MultimediaApplication",
+    "license": "https://github.com/saurabh-vyas-ce/gallery/blob/main/LICENSE",
+    "url": "https://saurabh-vyas-ce.github.io/gallery/",
+    "downloadUrl": "https://github.com/saurabh-vyas-ce/gallery/releases/latest",
+    "author": {
+      "@type": "Person",
+      "name": "saurabh-vyas-ce",
+      "url": "https://github.com/saurabh-vyas-ce"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #09090b;
+      --card: #121216;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --sky: #0ea5e9;
+      --sky-dark: #0284c7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(14, 165, 233, 0.16), transparent),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: inherit; }
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 9, 11, 0.86);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      text-decoration: none;
+    }
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.3);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav-links a { text-decoration: none; transition: color 0.15s; }
+    .nav-links a:hover { color: var(--text); }
+    .hero {
+      padding: 72px 0 48px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #7dd3fc;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 780px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+    }
+    .hero p {
+      margin: 0 auto 30px;
+      max-width: 660px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: #3f3f46; }
+    .btn-primary {
+      background: var(--sky-dark);
+      border-color: var(--sky);
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(2, 132, 199, 0.35);
+    }
+    .btn-primary:hover { background: var(--sky); }
+    .sub-downloads {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+    .sub-downloads a { color: #7dd3fc; text-decoration: none; }
+    .sub-downloads a:hover { text-decoration: underline; }
+    /* App Preview Mockup */
+    .preview-wrap {
+      margin: 44px auto 0;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: #0d0d11;
+      overflow: hidden;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65);
+      text-align: left;
+    }
+    .titlebar {
+      height: 36px;
+      background: #141419;
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: #27272a; }
+    .app-frame {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 300px;
+    }
+    .app-sidebar {
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      font-size: 12px;
+      background: #0b0b0f;
+    }
+    .side-title {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #71717a;
+      margin: 12px 0 8px;
+    }
+    .side-item {
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 3px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .side-item.active {
+      background: rgba(14, 165, 233, 0.16);
+      color: #bae6fd;
+      font-weight: 600;
+    }
+    .app-main { padding: 18px; }
+    .mock-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mock-tile {
+      aspect-ratio: 4 / 3;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #18181b, #27272a);
+      position: relative;
+      overflow: hidden;
+      padding: 10px;
+      display: flex;
+      align-items: flex-end;
+      font-size: 11px;
+      color: #e4e4e7;
+    }
+    .mock-tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 30%, rgba(56, 189, 248, 0.18), transparent 65%);
+    }
+    /* Sections */
+    section { padding: 56px 0; }
+    .sec-head { margin-bottom: 28px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .feat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .feat h3 { margin: 0 0 8px; font-size: 16px; }
+    .feat p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      background: rgba(14, 165, 233, 0.12);
+      color: #7dd3fc;
+    }
+    .code-box {
+      background: #0d0d11;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      color: #d4d4d8;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a { text-decoration: none; color: #7dd3fc; }
+    footer a:hover { text-decoration: underline; }
+    @media (max-width: 720px) {
+      .app-frame { grid-template-columns: 1fr; }
+      .app-sidebar { display: none; }
+      .mock-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="logo">G</span>
+        <span>Gallery</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#build">Quick Start</a>
+        <a href="https://github.com/saurabh-vyas-ce/gallery/releases/latest">Releases</a>
+        <a href="https://github.com/saurabh-vyas-ce/gallery">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">MIT Open Source • 100% Local &amp; Offline</div>
+      <h1>Your photos &amp; videos, indexed fast on your own drives.</h1>
+      <p>
+        A cross-platform Electron desktop gallery with multi-drive switching, USB hot-plug detection,
+        local ONNX facial recognition, duplicate cleanup, offline interactive maps, and two-way LAN sharing.
+      </p>
+
+      <div class="cta-row">
+        <a
+          id="primaryDownloadBtn"
+          class="btn btn-primary"
+          href="https://github.com/saurabh-vyas-ce/gallery/releases/latest"
+        >
+          <span id="primaryDownloadLabel">Download Latest Release</span>
+        </a>
+        <a class="btn" href="https://github.com/saurabh-vyas-ce/gallery">View Source on GitHub</a>
+      </div>
+
+      <div class="sub-downloads">
+        <span id="releaseVersionTag">Installers:</span>
+        <a id="winLink" href="https://github.com/saurabh-vyas-ce/gallery/releases/latest">Windows (.exe)</a>
+        <a id="macLink" href="https://github.com/saurabh-vyas-ce/gallery/releases/latest">macOS (.dmg)</a>
+        <a id="linuxLink" href="https://github.com/saurabh-vyas-ce/gallery/releases/latest">Linux (.AppImage)</a>
+      </div>
+
+      <div class="preview-wrap" aria-hidden="true">
+        <div class="titlebar">
+          <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <span>Gallery — Cross-Platform Media Explorer</span>
+          <span>Offline SQLite Index</span>
+        </div>
+        <div class="app-frame">
+          <div class="app-sidebar">
+            <div class="side-title">Storage Devices</div>
+            <div class="side-item active"><span>All Drives</span><span>45,604</span></div>
+            <div class="side-item"><span>Data (D:)</span><span>45,604</span></div>
+            <div class="side-title">Library</div>
+            <div class="side-item"><span>Folders</span><span>13</span></div>
+            <div class="side-item"><span>People &amp; Faces</span><span>ONNX</span></div>
+            <div class="side-item"><span>Map &amp; Places</span><span>Geo</span></div>
+            <div class="side-item"><span>Duplicates</span><span>SHA+dHash</span></div>
+            <div class="side-item"><span>Network Share</span><span>LAN</span></div>
+          </div>
+          <div class="app-main">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#a1a1aa;">
+              <span>Virtualized Timeline • EXIF &amp; Video Frame Indexer</span>
+              <span style="color:#10b981;">● Zero Cloud Uploads</span>
+            </div>
+            <div class="mock-grid">
+              <div class="mock-tile">Face Albums • AND / OR Filter</div>
+              <div class="mock-tile">India-Accurate Map &amp; Places</div>
+              <div class="mock-tile">Exact SHA-256 + Perceptual dHash</div>
+              <div class="mock-tile">QR / 6-Digit PIN LAN Share</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="sec-head">
+        <h2>Everything built to run locally</h2>
+        <p>Keep full ownership of your media library across internal partitions, external drives, and local Wi-Fi devices.</p>
+      </div>
+      <div class="features">
+        <article class="feat">
+          <span class="tag">Storage &amp; Folders</span>
+          <h3>Multi-Drive &amp; USB Hot-Plug</h3>
+          <p>Switch cleanly between All Drives, USB external drives, and custom folders with recursive folder mosaics and instant timeline virtualization.</p>
+        </article>
+        <article class="feat">
+          <span class="tag">Offline AI</span>
+          <h3>ONNX Face Recognition</h3>
+          <p>On-demand SCRFD + ArcFace inference inside Node worker threads with tunable thresholds, profile merging, splitting, and multi-person filtering.</p>
+        </article>
+        <article class="feat">
+          <span class="tag">Cleanup</span>
+          <h3>High-Speed Duplicate Utility</h3>
+          <p>Detects exact SHA-256 copies and visually similar photos via thumbnail-accelerated 64-bit dHash, with Keep Best auto-select and OS Trash safety.</p>
+        </article>
+        <article class="feat">
+          <span class="tag">Maps</span>
+          <h3>Offline Geocoding &amp; Interactive Map</h3>
+          <p>Instant offline city/country matching with optional OpenStreetMap Nominatim caching, cluster markers, and composite India boundary accuracy.</p>
+        </article>
+        <article class="feat">
+          <span class="tag">Classification</span>
+          <h3>Greetings Scanner (OCR)</h3>
+          <p>Background Tesseract worker classifying Birthday, Festival, and Daily Wishes media cleanly with system tray pause/resume controls.</p>
+        </article>
+        <article class="feat">
+          <span class="tag">Local Wi-Fi</span>
+          <h3>Two-Way LAN Sharing</h3>
+          <p>Share albums or folders over Wi-Fi using a scannable QR code, 6-digit pairing PIN, or UDP peer discovery with streaming ZIPs and phone uploads.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="build">
+      <div class="sec-head">
+        <h2>Build from Source</h2>
+        <p>Requires Node.js 20+ and npm.</p>
+      </div>
+      <pre class="code-box">git clone https://github.com/saurabh-vyas-ce/gallery.git
+cd gallery
+npm ci
+npm run dev</pre>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>MIT License • Copyright &copy; 2026 saurabh-vyas-ce</span>
+    <span style="display:flex;gap:16px;flex-wrap:wrap;">
+      <a href="https://github.com/saurabh-vyas-ce/gallery">Repository</a>
+      <a href="https://github.com/saurabh-vyas-ce/gallery/blob/main/NOTICE.md">Third-Party Notices</a>
+      <a href="https://github.com/saurabh-vyas-ce/gallery/blob/main/SECURITY.md">Security</a>
+      <a href="https://github.com/saurabh-vyas-ce/gallery/issues">Issues</a>
+    </span>
+  </footer>
+
+  <script>
+    (async function hydrateReleaseLinks() {
+      const btn = document.getElementById('primaryDownloadBtn');
+      const label = document.getElementById('primaryDownloadLabel');
+      const verTag = document.getElementById('releaseVersionTag');
+      const winLink = document.getElementById('winLink');
+      const macLink = document.getElementById('macLink');
+      const linuxLink = document.getElementById('linuxLink');
+
+      const ua = (navigator.userAgent || '').toLowerCase();
+      const os = ua.includes('win') ? 'win' : ua.includes('mac') ? 'mac' : ua.includes('linux') ? 'linux' : '';
+
+      try {
+        const res = await fetch('https://api.github.com/repos/saurabh-vyas-ce/gallery/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        if (!res.ok) return;
+        const rel = await res.json();
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const exe = assets.find((a) => /\.exe$/i.test(a.name));
+        const dmg = assets.find((a) => /\.dmg$/i.test(a.name));
+        const appImg = assets.find((a) => /\.AppImage$/i.test(a.name));
+
+        if (rel.tag_name) verTag.textContent = rel.tag_name + ' Installers:';
+        if (exe) winLink.href = exe.browser_download_url;
+        if (dmg) macLink.href = dmg.browser_download_url;
+        if (appImg) linuxLink.href = appImg.browser_download_url;
+
+        if (os === 'win' && exe) {
+          btn.href = exe.browser_download_url;
+          label.textContent = 'Download for Windows (' + (rel.tag_name || 'Latest') + ')';
+        } else if (os === 'mac' && dmg) {
+          btn.href = dmg.browser_download_url;
+          label.textContent = 'Download for macOS (' + (rel.tag_name || 'Latest') + ')';
+        } else if (os === 'linux' && appImg) {
+          btn.href = appImg.browser_download_url;
+          label.textContent = 'Download for Linux (' + (rel.tag_name || 'Latest') + ')';
+        }
+      } catch {
+        // Keep releases/latest fallback hrefs
+      }
+    })();
+  </script>
+</body>
+</html>

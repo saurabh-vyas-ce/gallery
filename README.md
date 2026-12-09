@@ -1,11 +1,14 @@
 # Gallery
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/Website-GitHub%20Pages-0284c7.svg)](https://saurabh-vyas-ce.github.io/gallery/)
 [![CI](https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml/badge.svg)](https://github.com/saurabh-vyas-ce/gallery/actions/workflows/ci.yml)
 [![Electron](https://img.shields.io/badge/Electron-35-47848F.svg)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg)](https://www.typescriptlang.org/)
 
 A fast, privacy-first, cross-platform desktop photo & video explorer built with **Electron**, **React 19**, **TypeScript**, **Tailwind CSS**, and **SQLite**. Browse internal drives, hot-plugged USB storage, and custom folders with local AI indexing, duplicate cleanup, interactive maps, and zero-cloud LAN sharing.
+
+Website & Downloads: **https://saurabh-vyas-ce.github.io/gallery/**
 
 ---
 
