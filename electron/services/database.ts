@@ -424,9 +424,18 @@ export const GEO_INDEX_SQL: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_media_ocr_scanned ON media_items(ocr_scanned_at)',
 ];
 
+function isWindowsDriveOrUncPath(p: string): boolean {
+  return /^[A-Za-z]:|^\\\\/.test(p) || p.includes('\\');
+}
+
+function pathLibFor(p: string): typeof path.posix {
+  return isWindowsDriveOrUncPath(p) ? path.win32 : path.posix;
+}
+
 export function normalizeFolderKey(folderPath: string): string {
-  const norm = path.normalize(folderPath);
-  const parsed = path.parse(norm);
+  const pLib = pathLibFor(folderPath);
+  const norm = pLib.normalize(folderPath);
+  const parsed = pLib.parse(norm);
   if (parsed.root && norm === parsed.root) {
     return norm;
   }
@@ -800,8 +809,9 @@ export function buildFolderTree(
   folderCounts: Array<{ folderPath: string; count: number }>,
   rootMountPath?: string
 ): FolderNode[] {
+  const rootLib = pathLibFor(rootMountPath || folderCounts[0]?.folderPath || '');
   const normalizedRoot = rootMountPath
-    ? path.normalize(rootMountPath).replace(/[\\/]+$/, '')
+    ? rootLib.normalize(rootMountPath).replace(/[\\/]+$/, '')
     : '';
   const nodeMap = new Map<string, FolderNode>();
   const roots: FolderNode[] = [];
@@ -812,11 +822,12 @@ export function buildFolderTree(
   );
 
   const ensureNode = (fullPath: string): FolderNode => {
-    const cleanPath = path.normalize(fullPath);
+    const pLib = pathLibFor(fullPath);
+    const cleanPath = pLib.normalize(fullPath);
     const existing = nodeMap.get(cleanPath);
     if (existing) return existing;
 
-    const parsed = path.parse(cleanPath);
+    const parsed = pLib.parse(cleanPath);
     const name = parsed.base || cleanPath;
     const node: FolderNode = {
       path: cleanPath,
@@ -860,11 +871,12 @@ export function buildFolderTree(
 }
 
 function isDescendantOrEqualPath(parentKey: string, candidateKey: string): boolean {
-  const isWin = parentKey.includes('\\') || /^[A-Za-z]:/.test(parentKey);
+  const isWin = isWindowsDriveOrUncPath(parentKey) || isWindowsDriveOrUncPath(candidateKey);
   const p = isWin ? parentKey.toLowerCase() : parentKey;
   const c = isWin ? candidateKey.toLowerCase() : candidateKey;
   if (c === p) return true;
-  const prefix = p.endsWith('\\') || p.endsWith('/') ? p : `${p}${path.sep}`;
+  const sep = isWin ? '\\' : '/';
+  const prefix = p.endsWith('\\') || p.endsWith('/') ? p : `${p}${sep}`;
   const slashPrefix = p.endsWith('\\') || p.endsWith('/') ? p : `${p}/`;
   return c.startsWith(prefix) || c.startsWith(slashPrefix);
 }
@@ -962,20 +974,21 @@ export function buildFolderContentsFromRows(
   if (driveId === 'all') {
     breadcrumbs.push({ name: 'All Drives', path: '' });
   }
+  const currentLib = pathLibFor(currentKey);
   const anchorKey = anchorDrive
     ? normalizeFolderKey(anchorDrive.mountPath)
-    : path.parse(currentKey).root || currentKey;
+    : currentLib.parse(currentKey).root || currentKey;
   breadcrumbs.push({
     name: anchorDrive?.name ?? anchorKey,
     path: anchorKey,
   });
 
   if (anchorKey !== currentKey && isDescendantOrEqualPath(anchorKey, currentKey)) {
-    const rel = path.relative(anchorKey, currentKey);
+    const rel = currentLib.relative(anchorKey, currentKey);
     const parts = rel.split(/[\\/]+/).filter(Boolean);
     let running = anchorKey;
     for (const seg of parts) {
-      running = path.join(running, seg);
+      running = currentLib.join(running, seg);
       breadcrumbs.push({ name: seg, path: running });
     }
   }
@@ -998,12 +1011,12 @@ export function buildFolderContentsFromRows(
     if (rowKey === currentKey || !isDescendantOrEqualPath(currentKey, rowKey)) {
       continue;
     }
-    const rel = path.relative(currentKey, rowKey);
+    const rel = currentLib.relative(currentKey, rowKey);
     if (!rel || rel.startsWith('..')) continue;
     const firstSeg = rel.split(/[\\/]+/).filter(Boolean)[0];
     if (!firstSeg) continue;
 
-    const childPath = normalizeFolderKey(path.join(currentKey, firstSeg));
+    const childPath = normalizeFolderKey(currentLib.join(currentKey, firstSeg));
     const existing = childMap.get(childPath) ?? {
       name: firstSeg,
       driveId: row.driveId,

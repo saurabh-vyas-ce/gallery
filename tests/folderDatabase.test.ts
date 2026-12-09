@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BetterSqlite3DatabaseAdapter } from '../electron/services/betterSqliteDatabase.ts';
 import {
@@ -95,7 +94,7 @@ describe.each([
 
     // 2. Navigating into C:\Pictures shows immediate child "2025" + accurate breadcrumbs
     const picsView = await db.getFolderContents('drive-c', 'C:\\Pictures');
-    expect(picsView.currentPath).toBe(path.normalize('C:\\Pictures'));
+    expect(picsView.currentPath).toBe('C:\\Pictures');
     expect(picsView.breadcrumbs.map((b) => b.name)).toEqual([
       'Local Disk (C:)',
       'Pictures',
