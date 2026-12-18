@@ -128,7 +128,64 @@ export function shouldSkipDirectory(
   return false;
 }
 
-async function extractImageMetadata(filePath: string, ext: string): Promise<{
+const DEFAULT_READDIR_TIMEOUT_MS = 15_000;
+const DEFAULT_STAT_TIMEOUT_MS = 8_000;
+const DEFAULT_EXIF_TIMEOUT_MS = 4_000;
+const MAX_SCAN_DEPTH = 48;
+const SCAN_BATCH_SIZE = 150;
+const MAX_INFLIGHT_DB_BATCHES = 2;
+
+export interface MediaScannerOptions {
+  readdirFn?: (dirPath: string) => Promise<fs.Dirent[]>;
+  statFn?: (filePath: string) => Promise<fs.Stats>;
+  realpathFn?: (dirPath: string) => Promise<string>;
+  parseExifFn?: (filePath: string) => Promise<Record<string, unknown> | null>;
+  readdirTimeoutMs?: number;
+  statTimeoutMs?: number;
+  exifTimeoutMs?: number;
+  batchSize?: number;
+}
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  fallback: T
+): Promise<T> {
+  if (timeoutMs <= 0) return promise.catch(() => fallback);
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, timeoutMs);
+    timer.unref?.();
+
+    promise
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(val);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(fallback);
+        }
+      });
+  });
+}
+
+async function extractImageMetadata(
+  filePath: string,
+  ext: string,
+  parseExifFn: (filePath: string) => Promise<Record<string, unknown> | null>,
+  exifTimeoutMs: number
+): Promise<{
   exif?: ExifMetadata;
   takenAt?: number;
   width?: number;
@@ -140,32 +197,7 @@ async function extractImageMetadata(filePath: string, ext: string): Promise<{
     return {};
   }
   try {
-    const raw = await exifr.parse(filePath, {
-      pick: [
-        'Make',
-        'Model',
-        'LensModel',
-        'FNumber',
-        'ExposureTime',
-        'ISO',
-        'FocalLength',
-        'ExifImageWidth',
-        'ExifImageHeight',
-        'ImageWidth',
-        'ImageHeight',
-        'Orientation',
-        'DateTimeOriginal',
-        'CreateDate',
-        'latitude',
-        'longitude',
-      ],
-      tiff: true,
-      exif: true,
-      gps: true,
-      firstChunkSize: 65536,
-      chunkSize: 65536,
-      chunkLimit: 2,
-    });
+    const raw = await withTimeout(parseExifFn(filePath), exifTimeoutMs, null);
 
     if (!raw || typeof raw !== 'object') return {};
 
@@ -218,6 +250,36 @@ async function extractImageMetadata(filePath: string, ext: string): Promise<{
   }
 }
 
+function defaultParseExif(filePath: string): Promise<Record<string, unknown> | null> {
+  return exifr.parse(filePath, {
+    pick: [
+      'Make',
+      'Model',
+      'LensModel',
+      'FNumber',
+      'ExposureTime',
+      'ISO',
+      'FocalLength',
+      'ExifImageWidth',
+      'ExifImageHeight',
+      'ImageWidth',
+      'ImageHeight',
+      'Orientation',
+      'DateTimeOriginal',
+      'CreateDate',
+      'latitude',
+      'longitude',
+    ],
+    tiff: true,
+    exif: true,
+    gps: true,
+    // Keep header read compact (32 KB x 1) to avoid seeking slow USB HDD platters
+    firstChunkSize: 32768,
+    chunkSize: 32768,
+    chunkLimit: 1,
+  }) as Promise<Record<string, unknown> | null>;
+}
+
 interface ActiveScanControl {
   controller: AbortController;
   paused: boolean;
@@ -229,8 +291,33 @@ export class MediaScanner {
   private activeScans = new Map<string, ActiveScanControl>();
   private progressByDrive = new Map<string, ScanProgress>();
   private listeners = new Set<(progress: ScanProgress) => void>();
+  private readonly readdirFn: (dirPath: string) => Promise<fs.Dirent[]>;
+  private readonly statFn: (filePath: string) => Promise<fs.Stats>;
+  private readonly realpathFn: (dirPath: string) => Promise<string>;
+  private readonly parseExifFn: (filePath: string) => Promise<Record<string, unknown> | null>;
+  private readonly readdirTimeoutMs: number;
+  private readonly statTimeoutMs: number;
+  private readonly exifTimeoutMs: number;
+  private readonly batchSize: number;
 
-  constructor(private readonly db: IDatabaseAdapter) {}
+  constructor(
+    private readonly db: IDatabaseAdapter,
+    scannerOptions: MediaScannerOptions = {}
+  ) {
+    this.readdirFn =
+      scannerOptions.readdirFn ??
+      ((dirPath: string) => fs.promises.readdir(dirPath, { withFileTypes: true }));
+    this.statFn =
+      scannerOptions.statFn ?? ((filePath: string) => fs.promises.stat(filePath));
+    this.realpathFn =
+      scannerOptions.realpathFn ?? ((dirPath: string) => fs.promises.realpath(dirPath));
+    this.parseExifFn = scannerOptions.parseExifFn ?? defaultParseExif;
+    this.readdirTimeoutMs =
+      scannerOptions.readdirTimeoutMs ?? DEFAULT_READDIR_TIMEOUT_MS;
+    this.statTimeoutMs = scannerOptions.statTimeoutMs ?? DEFAULT_STAT_TIMEOUT_MS;
+    this.exifTimeoutMs = scannerOptions.exifTimeoutMs ?? DEFAULT_EXIF_TIMEOUT_MS;
+    this.batchSize = Math.max(16, scannerOptions.batchSize ?? SCAN_BATCH_SIZE);
+  }
 
   onProgress(listener: (progress: ScanProgress) => void): () => void {
     this.listeners.add(listener);
@@ -340,21 +427,37 @@ export class MediaScanner {
         stat: fs.Stats;
       }
 
+      const isSlowDevice =
+        drive.kind === 'external' ||
+        drive.kind === 'removable' ||
+        drive.kind === 'network';
+      const dirConcurrency = isSlowDevice ? 2 : 12;
+      const statConcurrency = isSlowDevice ? 4 : 12;
+      const exifConcurrency = isSlowDevice ? 3 : 8;
+
       const existingStats = await this.db.getExistingFileStatsForDrive(drive.id);
       const seenPaths = new Set<string>();
+      const visitedRealDirs = new Set<string>();
       let pendingNewFiles: PendingMediaEntry[] = [];
       let pendingDbFlush: Promise<void> = Promise.resolve();
+      let inFlightDbBatches = 0;
 
       const processAndUpsertBatch = async (batch: PendingMediaEntry[]): Promise<void> => {
-        if (batch.length === 0) return;
-        const exifConcurrency = 8;
+        if (batch.length === 0 || controller.signal.aborted) return;
         const items: NewMediaItem[] = new Array(batch.length);
         let cursor = 0;
 
         const metaWorker = async () => {
-          while (cursor < batch.length) {
+          while (true) {
+            if (controller.signal.aborted) return;
+            await this.waitIfPaused(ctrl);
+            if (controller.signal.aborted) return;
             const idx = cursor++;
+            if (idx >= batch.length) return;
             const entry = batch[idx];
+            if (!entry) continue;
+            progress.currentPath = entry.fullPath;
+            maybeEmit();
             const modifiedAt = Math.trunc(entry.stat.mtimeMs);
             const fallbackTaken =
               entry.stat.birthtimeMs > 0 && entry.stat.birthtimeMs < entry.stat.mtimeMs
@@ -362,7 +465,12 @@ export class MediaScanner {
                 : modifiedAt;
 
             if (entry.mediaType === 'image') {
-              const meta = await extractImageMetadata(entry.fullPath, entry.ext);
+              const meta = await extractImageMetadata(
+                entry.fullPath,
+                entry.ext,
+                this.parseExifFn,
+                this.exifTimeoutMs
+              );
               const lat = meta.exif?.latitude;
               const lon = meta.exif?.longitude;
               const offlineGeo =
@@ -412,19 +520,37 @@ export class MediaScanner {
           Array.from({ length: Math.min(exifConcurrency, batch.length) }, () => metaWorker())
         );
 
-        await this.db.upsertMediaBatch(items);
-        progress.newOrUpdated += items.length;
-        maybeEmit();
+        if (controller.signal.aborted) return;
+        const validItems = items.filter(Boolean);
+        if (validItems.length === 0) return;
+
+        await this.db.upsertMediaBatch(validItems);
+        progress.newOrUpdated += validItems.length;
+        maybeEmit(true);
       };
 
-      const scheduleBatchFlush = (forceWait = false): Promise<void> | void => {
-        if (pendingNewFiles.length === 0) {
-          return forceWait ? pendingDbFlush : undefined;
+      const enqueueReadyBatches = async (flushRemainder: boolean): Promise<void> => {
+        while (
+          pendingNewFiles.length >= this.batchSize ||
+          (flushRemainder && pendingNewFiles.length > 0)
+        ) {
+          if (controller.signal.aborted) return;
+          if (!flushRemainder && inFlightDbBatches >= MAX_INFLIGHT_DB_BATCHES) {
+            // Backpressure: prevent directory walker from queueing unbounded memory ahead of DB writes
+            await pendingDbFlush;
+          }
+          const batch = pendingNewFiles.splice(0, this.batchSize);
+          if (batch.length === 0) continue;
+          inFlightDbBatches += 1;
+          pendingDbFlush = pendingDbFlush
+            .then(() => processAndUpsertBatch(batch))
+            .finally(() => {
+              inFlightDbBatches = Math.max(0, inFlightDbBatches - 1);
+            });
         }
-        const batch = pendingNewFiles;
-        pendingNewFiles = [];
-        pendingDbFlush = pendingDbFlush.then(() => processAndUpsertBatch(batch));
-        return forceWait ? pendingDbFlush : undefined;
+        if (flushRemainder) {
+          await pendingDbFlush;
+        }
       };
 
       const queue: Array<{ dirPath: string; depth: number }> = [
@@ -432,7 +558,6 @@ export class MediaScanner {
       ];
       let queueIndex = 0;
       let activeWorkers = 0;
-      const concurrency = drive.kind === 'external' || drive.kind === 'removable' ? 6 : 16;
 
       let resolveAllDone: (() => void) | null = null;
       const allDonePromise = new Promise<void>((resolve) => {
@@ -440,18 +565,33 @@ export class MediaScanner {
       });
 
       const processDir = async (dirPath: string, depth: number): Promise<void> => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || depth > MAX_SCAN_DEPTH) return;
         await this.waitIfPaused(ctrl);
         if (controller.signal.aborted) return;
+
+        // Break NTFS junction / symlink cycles cleanly
+        const canonical = await withTimeout(
+          this.realpathFn(dirPath).catch(() => dirPath),
+          this.statTimeoutMs,
+          dirPath
+        );
+        const dirKey =
+          process.platform === 'win32' ? canonical.toLowerCase() : canonical;
+        if (visitedRealDirs.has(dirKey)) {
+          return;
+        }
+        visitedRealDirs.add(dirKey);
 
         progress.scannedDirs += 1;
         progress.currentPath = dirPath;
         maybeEmit();
 
-        let entries: fs.Dirent[];
-        try {
-          entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
-        } catch {
+        const entries = await withTimeout<fs.Dirent[] | null>(
+          this.readdirFn(dirPath),
+          this.readdirTimeoutMs,
+          null
+        );
+        if (!entries || controller.signal.aborted) {
           return;
         }
 
@@ -475,6 +615,9 @@ export class MediaScanner {
 
           if (!dirent.isFile()) continue;
           progress.scannedFiles += 1;
+          if (progress.scannedFiles % 256 === 0) {
+            maybeEmit();
+          }
 
           const classified = classifyMediaExtension(dirent.name);
           if (classified) {
@@ -488,39 +631,72 @@ export class MediaScanner {
         }
 
         if (mediaCandidates.length > 0 && !controller.signal.aborted) {
-          // Stat all media files in this directory concurrently
-          const stats = await Promise.all(
-            mediaCandidates.map((cand) =>
-              fs.promises.stat(cand.fullPath).catch(() => null)
-            )
-          );
+          // Process candidates in bounded windows so giant folders stream live to DB without high RAM or stalled progress
+          for (
+            let winStart = 0;
+            winStart < mediaCandidates.length && !controller.signal.aborted;
+            winStart += this.batchSize
+          ) {
+            const winEnd = Math.min(mediaCandidates.length, winStart + this.batchSize);
+            const winLen = winEnd - winStart;
+            let candOffset = 0;
+            const stats: Array<fs.Stats | null> = new Array(winLen).fill(null);
 
-          for (let i = 0; i < mediaCandidates.length; i++) {
-            const stat = stats[i];
-            if (!stat || stat.size <= 0) continue;
-            const cand = mediaCandidates[i];
+            const statWorker = async () => {
+              while (true) {
+                if (controller.signal.aborted) return;
+                await this.waitIfPaused(ctrl);
+                if (controller.signal.aborted) return;
+                const localIdx = candOffset++;
+                if (localIdx >= winLen) return;
+                const cand = mediaCandidates[winStart + localIdx];
+                stats[localIdx] = await withTimeout<fs.Stats | null>(
+                  this.statFn(cand.fullPath),
+                  this.statTimeoutMs,
+                  null
+                );
+                if (localIdx % 32 === 0) {
+                  progress.currentPath = cand.fullPath;
+                  maybeEmit();
+                }
+              }
+            };
 
-            progress.mediaFound += 1;
-            seenPaths.add(cand.fullPath);
+            await Promise.all(
+              Array.from(
+                { length: Math.min(statConcurrency, winLen) },
+                () => statWorker()
+              )
+            );
 
-            const prev = existingStats.get(cand.fullPath);
-            const mtime = Math.trunc(stat.mtimeMs);
-            if (prev && prev.modifiedAt === mtime && prev.sizeBytes === stat.size) {
-              continue;
+            for (let localIdx = 0; localIdx < winLen; localIdx++) {
+              if (controller.signal.aborted) break;
+              const stat = stats[localIdx];
+              if (!stat || stat.size <= 0) continue;
+              const cand = mediaCandidates[winStart + localIdx];
+
+              progress.mediaFound += 1;
+              seenPaths.add(cand.fullPath);
+
+              const prev = existingStats.get(cand.fullPath);
+              const mtime = Math.trunc(stat.mtimeMs);
+              if (prev && prev.modifiedAt === mtime && prev.sizeBytes === stat.size) {
+                continue;
+              }
+
+              pendingNewFiles.push({
+                fullPath: cand.fullPath,
+                folderPath: dirPath,
+                fileName: cand.fileName,
+                ext: cand.ext,
+                mediaType: cand.mediaType,
+                stat,
+              });
+
+              if (pendingNewFiles.length >= this.batchSize) {
+                await enqueueReadyBatches(false);
+              }
             }
-
-            pendingNewFiles.push({
-              fullPath: cand.fullPath,
-              folderPath: dirPath,
-              fileName: cand.fileName,
-              ext: cand.ext,
-              mediaType: cand.mediaType,
-              stat,
-            });
-          }
-
-          if (pendingNewFiles.length >= 160) {
-            scheduleBatchFlush(false);
           }
         }
 
@@ -532,7 +708,7 @@ export class MediaScanner {
           if (activeWorkers === 0) resolveAllDone?.();
           return;
         }
-        while (activeWorkers < concurrency && queueIndex < queue.length) {
+        while (activeWorkers < dirConcurrency && queueIndex < queue.length) {
           const item = queue[queueIndex++];
           // Periodically compact processed queue prefix to keep array small
           if (queueIndex > 1000 && queueIndex * 2 >= queue.length) {
@@ -563,7 +739,7 @@ export class MediaScanner {
         pendingNewFiles = [];
         await pendingDbFlush;
       } else {
-        await scheduleBatchFlush(true);
+        await enqueueReadyBatches(true);
       }
 
       if (controller.signal.aborted) {
